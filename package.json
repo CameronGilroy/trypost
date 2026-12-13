@@ -74,10 +74,10 @@
     },
     "overrides": {
         "@vue/language-core": {
-            "minimatch": "11.0.8"
+            "minimatch": "11.0.13"
         },
         "@typescript-eslint/typescript-estree": {
-            "minimatch": "11.0.8"
+            "minimatch": "11.0.13"
         },
         "cross-spawn": "^7.1.2",
         "ws": "^8.23.0",
