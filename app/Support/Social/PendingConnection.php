@@ -7,6 +7,7 @@ namespace App\Support\Social;
 use App\Enums\SocialAccount\Platform;
 use App\Models\SocialAccount;
 use App\Models\Workspace;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Session;
@@ -154,10 +155,56 @@ final class PendingConnection
         $connected = SocialAccount::query()
             ->where('workspace_id', $this->workspaceId())
             ->whereIn('platform', $platform->networkPlatformValues())
-            ->get(['platform', 'platform_user_id'])
-            ->map(fn (SocialAccount $account): string => "{$account->platform->value}:{$account->platform_user_id}");
+            ->get(['platform', 'platform_user_id']);
 
-        return array_values(array_filter($keys, fn (string $key): bool => $connected->contains($key)));
+        $locked = [];
+
+        foreach ($this->identities() as $identity) {
+            if ($this->identityIsAlreadyConnected($identity, $connected)) {
+                $locked[] = $identity['key'];
+            }
+        }
+
+        return $locked;
+    }
+
+    /**
+     * @param  Identity  $identity
+     * @param  Collection<int, SocialAccount>  $connected
+     */
+    private function identityIsAlreadyConnected(array $identity, Collection $connected): bool
+    {
+        $key = "{$identity['platform']}:{$identity['platform_user_id']}";
+
+        if ($connected->contains(fn (SocialAccount $account): bool => "{$account->platform->value}:{$account->platform_user_id}" === $key)) {
+            return true;
+        }
+
+        return $this->matchesLegacyPinterestUsername($identity, $connected);
+    }
+
+    /**
+     * A Pinterest card connected before the provider returned the stable account
+     * id stored the username in platform_user_id. That card is already connected,
+     * so a fresh login cannot seat it a second time.
+     *
+     * @param  Identity  $identity
+     * @param  Collection<int, SocialAccount>  $connected
+     */
+    private function matchesLegacyPinterestUsername(array $identity, Collection $connected): bool
+    {
+        if ($identity['platform'] !== Platform::Pinterest->value) {
+            return false;
+        }
+
+        if (! filled($identity['username'])) {
+            return false;
+        }
+
+        $username = $identity['username'];
+
+        return $connected->contains(fn (SocialAccount $account): bool => $account->platform === Platform::Pinterest
+            && (string) $account->platform_user_id === $username);
     }
 
     /**

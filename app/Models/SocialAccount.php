@@ -200,7 +200,9 @@ class SocialAccount extends Model
             $reconnect?->workspace_id === $workspace->id
             && $reconnect->platform->network() === $platform->network()
         ) {
-            if (! $reconnect->isIdentity($platform, $platformUserId, data_get($values, 'meta.ig_user_id'))) {
+            $username = data_get($values, 'username');
+
+            if (! $reconnect->isIdentity($platform, $platformUserId, data_get($values, 'meta.ig_user_id'), is_string($username) ? $username : null)) {
                 throw NetworkAlreadyConnectedException::identityMismatch($platform);
             }
 
@@ -210,12 +212,12 @@ class SocialAccount extends Model
             try {
                 // The card and the targets that still have to publish through it
                 // move together or not at all.
-                DB::transaction(function () use ($reconnect, $values, $previousPlatform, $previousPlatformUserId, $platform): void {
+                DB::transaction(function () use ($reconnect, $values, $previousPlatform, $previousPlatformUserId, $platform, $platformUserId): void {
                     $reconnect->update($values);
 
                     static::realignUnpublishedTargets($reconnect, $previousPlatform, $platform);
 
-                    if ($previousPlatform !== $platform) {
+                    if ($previousPlatform !== $platform || $previousPlatformUserId !== $platformUserId) {
                         app(MoveAnalyticsIdentity::class)->handle($reconnect, $previousPlatformUserId);
                     }
                 });
@@ -244,13 +246,18 @@ class SocialAccount extends Model
 
     /**
      * Whether an identity a provider returned is this account: the same
-     * platform user id, or, across the two Instagram platforms, the same
-     * Instagram professional account id, since Instagram Login reports an
+     * platform user id, a Pinterest card that still stores the username the
+     * provider used to return, or, across the two Instagram platforms, the
+     * same Instagram professional account id, since Instagram Login reports an
      * app-scoped id where Facebook reports the account id.
      */
-    public function isIdentity(SocialPlatform $platform, string $platformUserId, mixed $instagramUserId = null): bool
+    public function isIdentity(SocialPlatform $platform, string $platformUserId, mixed $instagramUserId = null, ?string $username = null): bool
     {
         if ((string) $this->platform_user_id === $platformUserId) {
+            return true;
+        }
+
+        if ($this->storedPinterestUsernameMatches($platform, $username)) {
             return true;
         }
 
@@ -265,6 +272,28 @@ class SocialAccount extends Model
         };
 
         return filled($identityAccountId) && $identityAccountId === $this->instagramAccountId();
+    }
+
+    /**
+     * Connections made while the Pinterest provider used the username as the
+     * account id still hold that username in platform_user_id. It only bridges
+     * that card to the stable id on the next reconnect.
+     */
+    private function storedPinterestUsernameMatches(SocialPlatform $platform, ?string $username): bool
+    {
+        if ($platform !== SocialPlatform::Pinterest) {
+            return false;
+        }
+
+        if ($this->platform !== SocialPlatform::Pinterest) {
+            return false;
+        }
+
+        if (! filled($username)) {
+            return false;
+        }
+
+        return (string) $this->platform_user_id === $username;
     }
 
     /**

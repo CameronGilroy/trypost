@@ -354,10 +354,13 @@ class SocialController extends Controller
      */
     private static function isIdentityOf(SocialAccount $account, array $identity): bool
     {
+        $username = data_get($identity, 'username');
+
         return $account->isIdentity(
             SocialPlatform::from((string) data_get($identity, 'platform')),
             (string) data_get($identity, 'platform_user_id'),
             data_get($identity, 'attributes.meta.ig_user_id'),
+            is_string($username) ? $username : null,
         );
     }
 

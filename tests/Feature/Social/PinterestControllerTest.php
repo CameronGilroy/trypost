@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 use App\Enums\SocialAccount\Platform;
 use App\Enums\SocialAccount\Status;
+use App\Models\AnalyticsPublication;
 use App\Models\SocialAccount;
 use App\Models\User;
 use App\Models\Workspace;
 use App\Support\Social\PendingConnection;
+use Inertia\Testing\AssertableInertia;
 use Laravel\Socialite\Facades\Socialite;
 use Laravel\Socialite\Two\User as SocialiteUser;
 
@@ -81,11 +83,11 @@ test('pinterest oauth callback creates account', function () {
     ]);
 });
 
-function fakePinterestCallbackUser(string $id): void
+function fakePinterestCallbackUser(string $id, string $nickname = 'pinner'): void
 {
     $socialiteUser = Mockery::mock(SocialiteUser::class);
     $socialiteUser->shouldReceive('getId')->andReturn($id);
-    $socialiteUser->shouldReceive('getNickname')->andReturn('pinner');
+    $socialiteUser->shouldReceive('getNickname')->andReturn($nickname);
     $socialiteUser->shouldReceive('getName')->andReturn('Pinterest User');
     $socialiteUser->shouldReceive('getAvatar')->andReturn(null);
     $socialiteUser->token = 'test-access-token';
@@ -255,4 +257,79 @@ test('pinterest callback handles oauth errors gracefully', function () {
     $response->assertRedirect(route('app.social.connect.show', Platform::Pinterest));
 
     expect(socialConnectFailure())->toBe('error_connecting');
+});
+
+test('reconnecting a pinterest card stored under its username rewrites the stable account id', function () {
+    $account = SocialAccount::factory()->pinterest()->create([
+        'workspace_id' => $this->workspace->id,
+        'platform_user_id' => 'pinner',
+        'username' => 'pinner',
+        'access_token' => 'old-token',
+    ]);
+    $publication = AnalyticsPublication::factory()->create([
+        'workspace_id' => $this->workspace->id,
+        'social_account_id' => $account->id,
+        'platform' => Platform::Pinterest,
+        'network' => Platform::Pinterest->network(),
+        'platform_user_id' => 'pinner',
+    ]);
+
+    startSocialConnect($this->workspace, Platform::Pinterest, $account);
+    fakePinterestCallbackUser('pin-stable-1', 'pinner');
+
+    $this->actingAs($this->user)->get(route('app.social.pinterest.callback'))->assertRedirect();
+
+    finishSocialConnect(Platform::Pinterest)
+        ->assertInertiaFlash('connectedChannel.accountId', $account->id)
+        ->assertInertiaFlash('connectedChannel.created', false);
+
+    expect($this->workspace->socialAccounts()->count())->toBe(1)
+        ->and($account->fresh()->platform_user_id)->toBe('pin-stable-1')
+        ->and($account->fresh()->access_token)->toBe('test-access-token')
+        ->and($publication->fresh()->platform_user_id)->toBe('pin-stable-1');
+});
+
+test('a pinterest login whose username is already connected stays locked', function () {
+    $account = SocialAccount::factory()->pinterest()->create([
+        'workspace_id' => $this->workspace->id,
+        'platform_user_id' => 'pinner',
+        'username' => 'pinner',
+        'access_token' => 'old-token',
+    ]);
+
+    startSocialConnect($this->workspace, Platform::Pinterest);
+    fakePinterestCallbackUser('pin-stable-1', 'pinner');
+
+    $this->actingAs($this->user)->get(route('app.social.pinterest.callback'))->assertRedirect();
+
+    $this->get(route('app.social.connect.show', Platform::Pinterest))
+        ->assertInertia(fn (AssertableInertia $page) => $page
+            ->where('identities.0.key', 'pinterest:pin-stable-1')
+            ->where('identities.0.locked', true)
+        );
+
+    finishSocialConnect(Platform::Pinterest, ['pinterest:pin-stable-1'])
+        ->assertSessionHasErrors(['identities.0' => __('accounts.connect.errors.identity_connected')]);
+
+    expect($this->workspace->socialAccounts()->count())->toBe(1)
+        ->and($account->fresh()->platform_user_id)->toBe('pinner')
+        ->and($account->fresh()->access_token)->toBe('old-token');
+});
+
+test('reconnecting a pinterest card refuses an account whose username does not match', function () {
+    $account = SocialAccount::factory()->pinterest()->create([
+        'workspace_id' => $this->workspace->id,
+        'platform_user_id' => 'old-name',
+        'username' => 'old-name',
+    ]);
+
+    startSocialConnect($this->workspace, Platform::Pinterest, $account);
+    fakePinterestCallbackUser('pin-stable-1', 'someone-else');
+
+    $this->actingAs($this->user)
+        ->get(route('app.social.pinterest.callback'))
+        ->assertRedirect(route('app.social.connect.show', Platform::Pinterest));
+
+    expect(socialConnectFailure())->toBe('wrong_account')
+        ->and($account->fresh()->platform_user_id)->toBe('old-name');
 });
