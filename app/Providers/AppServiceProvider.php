@@ -7,6 +7,7 @@ namespace App\Providers;
 use App\Actions\Mcp\ListChatGptEgressRanges;
 use App\Models\AccessToken;
 use App\Models\Account;
+use App\Models\Activity;
 use App\Models\AnalyticsAccountDailySnapshot;
 use App\Models\AnalyticsPublication;
 use App\Models\AnalyticsPublicationDailySnapshot;
@@ -16,6 +17,7 @@ use App\Models\ChangelogEntryView;
 use App\Models\Idea;
 use App\Models\IdeaStage;
 use App\Models\Invite;
+use App\Models\Invoice;
 use App\Models\Media;
 use App\Models\MediaSourceConnection;
 use App\Models\NotificationPreference;
@@ -43,6 +45,7 @@ use App\Services\PostHogService;
 use App\Socialite\DiscordProvider;
 use App\Socialite\InstagramProvider;
 use App\Socialite\LinkedInPageExtendSocialite;
+use App\Socialite\TikTokProvider;
 use App\Support\Auth\PasswordRequirements;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Notifications\ResetPassword;
@@ -69,7 +72,6 @@ use SocialiteProviders\Facebook\FacebookExtendSocialite;
 use SocialiteProviders\LinkedIn\LinkedInExtendSocialite;
 use SocialiteProviders\Manager\SocialiteWasCalled;
 use SocialiteProviders\Pinterest\PinterestExtendSocialite;
-use SocialiteProviders\TikTok\TikTokExtendSocialite;
 use Symfony\Component\HttpFoundation\IpUtils;
 
 class AppServiceProvider extends ServiceProvider
@@ -124,6 +126,7 @@ class AppServiceProvider extends ServiceProvider
     {
         Relation::enforceMorphMap([
             'accessToken' => AccessToken::class,
+            'activity' => Activity::class,
             'account' => Account::class,
             'analyticsAccountDailySnapshot' => AnalyticsAccountDailySnapshot::class,
             'analyticsPublication' => AnalyticsPublication::class,
@@ -134,6 +137,7 @@ class AppServiceProvider extends ServiceProvider
             'idea' => Idea::class,
             'ideaStage' => IdeaStage::class,
             'invite' => Invite::class,
+            'invoice' => Invoice::class,
             'media' => Media::class,
             'mediaSourceConnection' => MediaSourceConnection::class,
             'notificationPreference' => NotificationPreference::class,
@@ -188,6 +192,8 @@ class AppServiceProvider extends ServiceProvider
             return Limit::perMinute(60)->by($key);
         });
 
+        RateLimiter::for('mcp', fn (Request $request): array => $this->mcpLimits($request));
+
         RateLimiter::for(
             'mcp-oauth',
             fn (Request $request): Limit => $request->isMethodCacheable()
@@ -205,6 +211,12 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for(
             'google-photos-polling',
             fn (Request $request): Limit => Limit::perMinute((int) config('trypost.media_sources.google_photos.polls_per_user_per_minute'))
+                ->by("user:{$request->user()?->id}"),
+        );
+
+        RateLimiter::for(
+            'giphy',
+            fn (Request $request): Limit => Limit::perMinute((int) config('trypost.media_sources.giphy.requests_per_user_per_minute'))
                 ->by("user:{$request->user()?->id}"),
         );
 
@@ -248,6 +260,30 @@ class AppServiceProvider extends ServiceProvider
         });
     }
 
+    /**
+     * Each MCP token (one AI client, for one user, in one workspace) has its
+     * own budget, so ChatGPT's and Claude's shared addresses and a busy
+     * teammate never spend anyone else's. ChatGPT listing the tools before
+     * sign-in carries no token and is never limited.
+     *
+     * @return list<Limit>
+     */
+    private function mcpLimits(Request $request): array
+    {
+        $user = $request->user();
+
+        if (blank($user) || ! $this->app->isProduction()) {
+            return [];
+        }
+
+        $token = $user->token()->oauth_access_token_id;
+
+        return [
+            Limit::perMinute(config()->integer('trypost.mcp_requests_per_minute'))->by("minute:{$token}"),
+            Limit::perHour(config()->integer('trypost.mcp_requests_per_hour'))->by("hour:{$token}"),
+        ];
+    }
+
     protected function configureSocialite(): void
     {
         // Google Auth (login/signup) - separate from YouTube OAuth
@@ -261,7 +297,7 @@ class AppServiceProvider extends ServiceProvider
         Socialite::extend('google-business', function ($app) {
             $config = $app['config']['services.google-business'];
 
-            return Socialite::buildProvider(GoogleProvider::class, $config);
+            return Socialite::buildProvider(GoogleProvider::class, $config)->setScopes([]);
         });
 
         // Instagram Business Login
@@ -281,7 +317,9 @@ class AppServiceProvider extends ServiceProvider
         Event::listen(SocialiteWasCalled::class, LinkedInExtendSocialite::class);
         Event::listen(SocialiteWasCalled::class, LinkedInPageExtendSocialite::class);
         Event::listen(SocialiteWasCalled::class, PinterestExtendSocialite::class);
-        Event::listen(SocialiteWasCalled::class, TikTokExtendSocialite::class);
+        Event::listen(SocialiteWasCalled::class, function (SocialiteWasCalled $event): void {
+            $event->extendSocialite('tiktok', TikTokProvider::class);
+        });
     }
 
     protected function configureDefaults(): void

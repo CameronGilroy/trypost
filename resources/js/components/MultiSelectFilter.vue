@@ -14,17 +14,11 @@ import {
 } from '@/components/ui/popover';
 import { useBelowBreakpoint } from '@/composables/useBreakpoint';
 import { filterBySearch } from '@/lib/search';
-
-interface FilterOption {
-    id: string;
-    label: string;
-    searchText?: string;
-    ariaLabel?: string;
-}
+import type { MultiSelectOption } from '@/types/multi-select';
 
 const props = withDefaults(
     defineProps<{
-        options: FilterOption[];
+        options: MultiSelectOption[];
         label: string;
         searchPlaceholder: string;
         emptyMessage: string;

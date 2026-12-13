@@ -14,6 +14,8 @@ use App\Http\Controllers\App\ChannelQueueController;
 use App\Http\Controllers\App\ComposerAccountDataController;
 use App\Http\Controllers\App\ComposerLiveDataController;
 use App\Http\Controllers\App\DiscordController as AppDiscordController;
+use App\Http\Controllers\App\FaviconController;
+use App\Http\Controllers\App\GiphyController;
 use App\Http\Controllers\App\GoogleMediaController;
 use App\Http\Controllers\App\GooglePhotosSessionController;
 use App\Http\Controllers\App\IdeaController;
@@ -79,7 +81,6 @@ use App\Http\Controllers\Auth\ThreadsController;
 use App\Http\Controllers\Auth\TikTokController;
 use App\Http\Controllers\Auth\XController;
 use App\Http\Controllers\Auth\YouTubeController;
-use App\Http\Controllers\FaviconController;
 use App\Http\Middleware\App\EnsureAccountReady;
 use App\Http\Middleware\App\EnsureHasWorkspace;
 use App\Support\TemplateLibrary;
@@ -300,9 +301,12 @@ Route::middleware(['auth', EnsureAccountReady::class, EnsureHasWorkspace::class]
 
     Route::post('media/chunked', [MediaUploadController::class, 'storeChunked'])->name('app.media.store-chunked');
     Route::get('media/{media}/file', [MediaFileController::class, 'show'])->whereUuid('media')->name('app.media.file');
-    Route::post('media/from-url', [MediaUploadController::class, 'storeFromUrl'])
-        ->middleware('throttle:media-imports')
-        ->name('app.media.store-from-url');
+    Route::get('media/giphy/search', [GiphyController::class, 'search'])
+        ->middleware('throttle:giphy')
+        ->name('app.media.giphy.search');
+    Route::get('media/giphy/trending', [GiphyController::class, 'trending'])
+        ->middleware('throttle:giphy')
+        ->name('app.media.giphy.trending');
     Route::get('media/unsplash/search', [UnsplashController::class, 'search'])
         ->middleware('throttle:unsplash')
         ->name('app.media.unsplash.search');
@@ -432,7 +436,6 @@ Route::middleware(['auth', EnsureAccountReady::class, EnsureHasWorkspace::class]
 });
 
 Route::middleware(['auth'])->group(function () {
-
     Route::get('settings/profile', [ProfileController::class, 'edit'])->name('app.profile.edit');
     Route::put('settings/profile', [ProfileController::class, 'update'])->name('app.profile.update');
     Route::post('settings/profile/photo', [ProfileController::class, 'uploadPhoto'])->name('app.profile.upload-photo');
