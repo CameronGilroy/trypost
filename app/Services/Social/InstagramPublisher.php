@@ -8,6 +8,7 @@ use App\Dto\MediaItem;
 use App\Enums\Instagram\ContainerStatus;
 use App\Enums\Instagram\TrialGraduation;
 use App\Enums\Media\CoverSource;
+use App\Enums\Media\Type as MediaType;
 use App\Enums\PostPlatform\ContentType;
 use App\Enums\SocialAccount\Platform;
 use App\Exceptions\PlatformUnavailableException;
@@ -48,6 +49,16 @@ class InstagramPublisher
     private const string COVER_MIME_TYPE = 'image/jpeg';
 
     private const int COVER_MAX_BYTES = 8 * 1024 * 1024;
+
+    private const int FEED_PORTRAIT_WIDTH = 1080;
+
+    private const int FEED_PORTRAIT_HEIGHT = 1440;
+
+    private const int FEED_LANDSCAPE_WIDTH = 1440;
+
+    private const int FEED_LANDSCAPE_HEIGHT = 754;
+
+    private const float FEED_RATIO_TOLERANCE = 0.0001;
 
     private const string WORKFLOW_CAROUSEL_CHILDREN = 'carousel_children';
 
@@ -219,7 +230,7 @@ class InstagramPublisher
     private function publishSingleImage(string $instagramId, string $accessToken, ?string $content, MediaItem $media): array
     {
         $params = [
-            'image_url' => $media->url,
+            'image_url' => $this->feedImageUrl($media),
             'caption' => $content,
             'access_token' => $accessToken,
         ];
@@ -235,6 +246,34 @@ class InstagramPublisher
         $containerId = $this->createContainer($instagramId, $params, 'container');
 
         return $this->finishContainer($instagramId, $accessToken, $containerId);
+    }
+
+    private function feedImageUrl(MediaItem $media): string
+    {
+        $bounds = ContentType::InstagramFeed->aspectRatioBounds(MediaType::Image);
+
+        if ($bounds === null) {
+            return $media->url;
+        }
+
+        $width = $media->width();
+        $height = $media->height();
+
+        if ($width === null || $height === null || $width <= 0 || $height <= 0) {
+            return $media->url;
+        }
+
+        $ratio = $width / $height;
+
+        if ($ratio < $bounds['min'] - self::FEED_RATIO_TOLERANCE) {
+            return $this->fitImageToCanvas($media->url, self::FEED_PORTRAIT_WIDTH, self::FEED_PORTRAIT_HEIGHT);
+        }
+
+        if ($ratio > $bounds['max'] + self::FEED_RATIO_TOLERANCE) {
+            return $this->fitImageToCanvas($media->url, self::FEED_LANDSCAPE_WIDTH, self::FEED_LANDSCAPE_HEIGHT);
+        }
+
+        return $media->url;
     }
 
     private function publishReel(string $instagramId, string $accessToken, ?string $content, MediaItem $media): array
@@ -299,7 +338,7 @@ class InstagramPublisher
                 $params['media_type'] = 'VIDEO';
                 $params = [...$params, ...$this->thumbOffsetParam($media)];
             } else {
-                $params['image_url'] = $media->url;
+                $params['image_url'] = $this->feedImageUrl($media);
 
                 $alt = $media->altTextFor(Platform::Instagram);
 

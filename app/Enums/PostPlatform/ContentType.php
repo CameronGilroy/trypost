@@ -610,7 +610,7 @@ enum ContentType: string
      */
     public function autoFitsImage(): bool
     {
-        return collect([self::InstagramStory, self::FacebookStory])->containsStrict($this);
+        return collect([self::InstagramFeed, self::InstagramStory, self::FacebookStory])->containsStrict($this);
     }
 
     /**

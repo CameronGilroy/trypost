@@ -31,6 +31,7 @@ beforeEach(function () {
     $this->user->update(['current_workspace_id' => $this->workspace->id]);
 
     $this->instagram = SocialAccount::factory()->instagram()->create(['workspace_id' => $this->workspace->id]);
+    $this->threads = SocialAccount::factory()->threads()->create(['workspace_id' => $this->workspace->id]);
 });
 
 /**
@@ -111,30 +112,47 @@ function sessionErrorMessages(): array
     return collect(is_array($errors) ? $errors : ($errors?->getBag('default')->toArray() ?? []))->flatten()->values()->all();
 }
 
-function tooWideForInstagramFeed(): string
+function tooWideForThreads(): string
 {
     return trans('posts.form.warnings.aspect_ratio_too_wide', [
-        'destination' => ContentType::InstagramFeed->destinationLabel(),
-        'current' => '2.00',
-        'max' => '1.91',
+        'destination' => ContentType::ThreadsPost->destinationLabel(),
+        'current' => '11.00',
+        'max' => '10.00',
     ]);
 }
 
-test('the web schedule rejects an instagram feed image wider than 1.91 with a per-network message', function (string $status) {
-    $upload = uploadAspectTestImage($this->user, 2000, 1000);
+test('the web schedule accepts an off-ratio instagram feed image because it auto-fits on publish', function (int $width, int $height) {
+    $upload = uploadAspectTestImage($this->user, $width, $height);
     $post = aspectTestPost($this->workspace, $this->user, $this->instagram, $upload, ContentType::InstagramFeed);
 
-    $response = $this->actingAs($this->user)->put(route('app.posts.update', $post), [
-        'status' => $status,
+    $this->actingAs($this->user)->put(route('app.posts.update', $post), [
+        'status' => Status::Scheduled->value,
         'scheduled_at' => now()->addDay()->toIso8601String(),
         'media' => [MediaItem::fromMedia($upload)->toArray()],
         'content_type' => ContentType::InstagramFeed->value,
+    ])->assertSessionHasNoErrors();
+
+    expect($post->fresh()->status)->toBe(Status::Scheduled);
+})->with([
+    'tall 9:16' => [540, 960],
+    'wide 2:1' => [2000, 1000],
+]);
+
+test('the web schedule rejects a threads image wider than 10:1 with a per-network message', function (string $status) {
+    $upload = uploadAspectTestImage($this->user, 2200, 200);
+    $post = aspectTestPost($this->workspace, $this->user, $this->threads, $upload, ContentType::ThreadsPost);
+
+    $this->actingAs($this->user)->put(route('app.posts.update', $post), [
+        'status' => $status,
+        'scheduled_at' => now()->addDay()->toIso8601String(),
+        'media' => [MediaItem::fromMedia($upload)->toArray()],
+        'content_type' => ContentType::ThreadsPost->value,
     ]);
 
     $errors = sessionErrorMessages();
 
-    expect($errors)->toContain(tooWideForInstagramFeed())
-        ->and(tooWideForInstagramFeed())->toContain('Instagram')
+    expect($errors)->toContain(tooWideForThreads())
+        ->and(tooWideForThreads())->toContain('Threads')
         ->and($post->fresh()->status)->toBe(Status::Draft);
 })->with([Status::Scheduled->value, Status::Publishing->value]);
 
@@ -153,8 +171,8 @@ test('the web schedule accepts a 4:5 instagram feed image', function () {
 });
 
 test('client-sent dimensions never override the stored row', function () {
-    $upload = uploadAspectTestImage($this->user, 2000, 1000);
-    $post = aspectTestPost($this->workspace, $this->user, $this->instagram, $upload, ContentType::InstagramFeed);
+    $upload = uploadAspectTestImage($this->user, 2200, 200);
+    $post = aspectTestPost($this->workspace, $this->user, $this->threads, $upload, ContentType::ThreadsPost);
     $item = MediaItem::fromMedia($upload)->toArray();
     $item['meta'] = [...($item['meta'] ?? []), 'width' => 1080, 'height' => 1350];
 
@@ -162,10 +180,10 @@ test('client-sent dimensions never override the stored row', function () {
         'status' => Status::Scheduled->value,
         'scheduled_at' => now()->addDay()->toIso8601String(),
         'media' => [$item],
-        'content_type' => ContentType::InstagramFeed->value,
+        'content_type' => ContentType::ThreadsPost->value,
     ]);
 
-    expect(sessionErrorMessages())->toContain(tooWideForInstagramFeed())
+    expect(sessionErrorMessages())->toContain(tooWideForThreads())
         ->and($post->fresh()->status)->toBe(Status::Draft);
 });
 
@@ -183,24 +201,24 @@ test('an instagram story fits any image into the frame', function () {
     expect($post->fresh()->status)->toBe(Status::Scheduled);
 });
 
-test('the rest api rejects a too-wide instagram feed image on create and update', function () {
+test('the rest api rejects a too-wide threads image on create and update', function () {
     $headers = ['Authorization' => 'Bearer '.createApiTestToken(['workspace' => $this->workspace])['plain_token']];
-    $wide = aspectTestAsset($this->workspace, 2000, 1000, ['width' => 2000, 'height' => 1000]);
+    $wide = aspectTestAsset($this->workspace, 2200, 200, ['width' => 2200, 'height' => 200]);
 
     $this->withHeaders($headers)->postJson(route('api.posts.store'), [
         'status' => 'scheduled',
         'scheduled_at' => now()->addDay()->toIso8601String(),
         'media' => [['id' => $wide->id]],
-        'social_account_id' => $this->instagram->id,
-        'content_type' => ContentType::InstagramFeed->value,
-    ])->assertUnprocessable()->assertJsonValidationErrors(['content_type' => tooWideForInstagramFeed()]);
+        'social_account_id' => $this->threads->id,
+        'content_type' => ContentType::ThreadsPost->value,
+    ])->assertUnprocessable()->assertJsonValidationErrors(['content_type' => tooWideForThreads()]);
 
-    $post = aspectTestPost($this->workspace, $this->user, $this->instagram, $wide, ContentType::InstagramFeed);
+    $post = aspectTestPost($this->workspace, $this->user, $this->threads, $wide, ContentType::ThreadsPost);
 
     $this->withHeaders($headers)->putJson(route('api.posts.update', $post), [
         'status' => 'scheduled',
         'scheduled_at' => now()->addDay()->toIso8601String(),
-    ])->assertUnprocessable()->assertJsonFragment([tooWideForInstagramFeed()]);
+    ])->assertUnprocessable()->assertJsonFragment([tooWideForThreads()]);
 
     expect($post->fresh()->status)->toBe(Status::Draft);
 });
@@ -218,38 +236,38 @@ test('the rest api accepts a 4:5 instagram feed image', function () {
     ])->assertCreated();
 });
 
-test('mcp scheduling and publishing reject the stored too-wide image with the same message', function () {
-    $wide = aspectTestAsset($this->workspace, 2000, 1000, ['width' => 2000, 'height' => 1000]);
-    $post = aspectTestPost($this->workspace, $this->user, $this->instagram, $wide, ContentType::InstagramFeed);
+test('mcp scheduling and publishing reject the stored too-wide threads image with the same message', function () {
+    $wide = aspectTestAsset($this->workspace, 2200, 200, ['width' => 2200, 'height' => 200]);
+    $post = aspectTestPost($this->workspace, $this->user, $this->threads, $wide, ContentType::ThreadsPost);
 
     TryPostServer::actingAs($this->user)->tool(UpdatePostTool::class, [
         'post_id' => $post->id,
         'status' => 'scheduled',
         'scheduled_at' => now()->addDay()->toIso8601String(),
-    ])->assertHasErrors([tooWideForInstagramFeed()]);
+    ])->assertHasErrors([tooWideForThreads()]);
 
     TryPostServer::actingAs($this->user)->tool(PublishPostTool::class, ['post_id' => $post->id])
-        ->assertHasErrors([tooWideForInstagramFeed()]);
+        ->assertHasErrors([tooWideForThreads()]);
 
     expect($post->fresh()->status)->toBe(Status::Draft);
 });
 
-test('the stored-post publish guard rejects the too-wide image', function () {
-    $wide = aspectTestAsset($this->workspace, 2000, 1000, ['width' => 2000, 'height' => 1000]);
-    $post = aspectTestPost($this->workspace, $this->user, $this->instagram, $wide, ContentType::InstagramFeed);
+test('the stored-post publish guard rejects the too-wide threads image', function () {
+    $wide = aspectTestAsset($this->workspace, 2200, 200, ['width' => 2200, 'height' => 200]);
+    $post = aspectTestPost($this->workspace, $this->user, $this->threads, $wide, ContentType::ThreadsPost);
 
     expect(fn () => PostStatusRules::assertStoredPostPublishable($post))
-        ->toThrow(ValidationException::class, tooWideForInstagramFeed());
+        ->toThrow(ValidationException::class, tooWideForThreads());
 });
 
 test('a row without dimensions is measured from its file and written back', function () {
-    $wide = aspectTestAsset($this->workspace, 2000, 1000);
-    $post = aspectTestPost($this->workspace, $this->user, $this->instagram, $wide, ContentType::InstagramFeed);
+    $wide = aspectTestAsset($this->workspace, 2200, 200);
+    $post = aspectTestPost($this->workspace, $this->user, $this->threads, $wide, ContentType::ThreadsPost);
 
     expect(fn () => PostStatusRules::assertStoredPostPublishable($post))
-        ->toThrow(ValidationException::class, tooWideForInstagramFeed());
+        ->toThrow(ValidationException::class, tooWideForThreads());
 
-    expect($wide->fresh()->meta)->toMatchArray(['width' => 2000, 'height' => 1000]);
+    expect($wide->fresh()->meta)->toMatchArray(['width' => 2200, 'height' => 200]);
 });
 
 test('an unreadable row skips the dimension check', function () {
@@ -281,7 +299,7 @@ test('the destination names the network and the post type', function () {
         ->and(ContentType::GoogleBusinessPost->destinationLabel())->toBe('Google Business Profile · Post');
 });
 
-test('a legacy aspect ratio no longer lets a too-wide instagram feed image through on web, api and mcp', function (string $legacyRatio) {
+test('an instagram feed post schedules an off-ratio image on web, api and mcp even with a legacy aspect ratio', function (string $legacyRatio) {
     $upload = uploadAspectTestImage($this->user, 2000, 1000);
     $post = aspectTestPost($this->workspace, $this->user, $this->instagram, $upload, ContentType::InstagramFeed, ['aspect_ratio' => $legacyRatio]);
 
@@ -291,10 +309,9 @@ test('a legacy aspect ratio no longer lets a too-wide instagram feed image throu
         'media' => [MediaItem::fromMedia($upload)->toArray()],
         'content_type' => ContentType::InstagramFeed->value,
         'meta' => ['aspect_ratio' => $legacyRatio],
-    ]);
+    ])->assertSessionHasNoErrors();
 
-    expect(sessionErrorMessages())->toContain(tooWideForInstagramFeed())
-        ->and($post->fresh()->status)->toBe(Status::Draft);
+    expect($post->fresh()->status)->toBe(Status::Scheduled);
 
     $headers = ['Authorization' => 'Bearer '.createApiTestToken(['workspace' => $this->workspace])['plain_token']];
     $wide = aspectTestAsset($this->workspace, 2000, 1000, ['width' => 2000, 'height' => 1000]);
@@ -306,30 +323,22 @@ test('a legacy aspect ratio no longer lets a too-wide instagram feed image throu
         'social_account_id' => $this->instagram->id,
         'content_type' => ContentType::InstagramFeed->value,
         'meta' => ['aspect_ratio' => $legacyRatio],
-    ])->assertUnprocessable()->assertJsonFragment([tooWideForInstagramFeed()]);
+    ])->assertCreated();
 
     $stored = aspectTestPost($this->workspace, $this->user, $this->instagram, $wide, ContentType::InstagramFeed, ['aspect_ratio' => $legacyRatio]);
-
-    $this->withHeaders($headers)->putJson(route('api.posts.update', $stored), [
-        'status' => 'scheduled',
-        'scheduled_at' => now()->addDay()->toIso8601String(),
-    ])->assertUnprocessable()->assertJsonFragment([tooWideForInstagramFeed()]);
 
     TryPostServer::actingAs($this->user)->tool(UpdatePostTool::class, [
         'post_id' => $stored->id,
         'status' => 'scheduled',
         'scheduled_at' => now()->addDay()->toIso8601String(),
-    ])->assertHasErrors([tooWideForInstagramFeed()]);
+    ])->assertOk();
 
-    expect(fn () => PostStatusRules::assertStoredPostPublishable($stored))
-        ->toThrow(ValidationException::class, tooWideForInstagramFeed());
-
-    expect($stored->fresh()->status)->toBe(Status::Draft);
+    expect($stored->fresh()->status)->toBe(Status::Scheduled);
 })->with(['1:1', '4:5', '16:9', 'original']);
 
 test('the web schedule still refuses a ratio-breaking composer item that carries a non-null upload_token', function () {
-    $upload = aspectTestAsset($this->workspace, 500, 1000, ['width' => 500, 'height' => 1000]);
-    $post = aspectTestPost($this->workspace, $this->user, $this->instagram, $upload, ContentType::InstagramFeed);
+    $upload = aspectTestAsset($this->workspace, 100, 2000, ['width' => 100, 'height' => 2000]);
+    $post = aspectTestPost($this->workspace, $this->user, $this->threads, $upload, ContentType::ThreadsPost);
 
     expect($upload->upload_token)->not->toBeNull();
 
@@ -337,10 +346,10 @@ test('the web schedule still refuses a ratio-breaking composer item that carries
         'status' => Status::Scheduled->value,
         'scheduled_at' => now()->addDay()->toIso8601String(),
         'media' => [[...MediaItem::fromMedia($upload)->toArray(), 'upload_token' => $upload->upload_token]],
-        'content_type' => ContentType::InstagramFeed->value,
+        'content_type' => ContentType::ThreadsPost->value,
     ]);
 
-    expect(implode(' ', sessionErrorMessages()))->toContain('0.50')
+    expect(implode(' ', sessionErrorMessages()))->toContain('0.05')
         ->and($post->fresh()->status)->toBe(Status::Draft);
 });
 
@@ -388,39 +397,39 @@ test('a facebook post schedules an image of any ratio on web, api and mcp', func
 
 test('a sideways phone photo is measured as people see it', function () {
     $tall = uploadAspectTestBytes($this->user, sidewaysJpeg(1350, 1080));
-    $wide = uploadAspectTestBytes($this->user, sidewaysJpeg(1000, 2000));
+    $wide = uploadAspectTestBytes($this->user, sidewaysJpeg(200, 2200));
 
     expect($tall->meta)->toMatchArray(['width' => 1080, 'height' => 1350])
-        ->and($wide->meta)->toMatchArray(['width' => 2000, 'height' => 1000]);
+        ->and($wide->meta)->toMatchArray(['width' => 2200, 'height' => 200]);
 
-    $accepted = aspectTestPost($this->workspace, $this->user, $this->instagram, $tall, ContentType::InstagramFeed);
+    $accepted = aspectTestPost($this->workspace, $this->user, $this->threads, $tall, ContentType::ThreadsPost);
     PostStatusRules::assertStoredPostPublishable($accepted);
 
-    $rejected = aspectTestPost($this->workspace, $this->user, $this->instagram, $wide, ContentType::InstagramFeed);
+    $rejected = aspectTestPost($this->workspace, $this->user, $this->threads, $wide, ContentType::ThreadsPost);
     expect(fn () => PostStatusRules::assertStoredPostPublishable($rejected))
-        ->toThrow(ValidationException::class, tooWideForInstagramFeed());
+        ->toThrow(ValidationException::class, tooWideForThreads());
 });
 
 test('a row measured on demand applies the exif orientation', function () {
     $asset = Media::factory()->temporaryUpload($this->workspace)->create(['meta' => []]);
-    Storage::put($asset->path, sidewaysJpeg(1000, 2000));
-    $post = aspectTestPost($this->workspace, $this->user, $this->instagram, $asset, ContentType::InstagramFeed);
+    Storage::put($asset->path, sidewaysJpeg(200, 2200));
+    $post = aspectTestPost($this->workspace, $this->user, $this->threads, $asset, ContentType::ThreadsPost);
 
     expect(fn () => PostStatusRules::assertStoredPostPublishable($post))
-        ->toThrow(ValidationException::class, tooWideForInstagramFeed());
+        ->toThrow(ValidationException::class, tooWideForThreads());
 
-    expect($asset->fresh()->meta)->toMatchArray(['width' => 2000, 'height' => 1000]);
+    expect($asset->fresh()->meta)->toMatchArray(['width' => 2200, 'height' => 200]);
 });
 
 test('the media kind comes from the stored row, not the request', function () {
-    $wide = aspectTestAsset($this->workspace, 2000, 1000, ['width' => 2000, 'height' => 1000]);
+    $wide = aspectTestAsset($this->workspace, 2200, 200, ['width' => 2200, 'height' => 200]);
     $item = [...MediaItem::fromMedia($wide)->toArray(), 'type' => null, 'mime_type' => 'application/x-unknown', 'original_filename' => 'blob', 'path' => 'blob'];
 
     expect(ContentTypeCompatibleWithMedia::errorsFor(
-        [['key' => 'media', 'content_type' => ContentType::InstagramFeed->value]],
+        [['key' => 'media', 'content_type' => ContentType::ThreadsPost->value]],
         [$item],
         $this->workspace,
-    ))->toBe(['media' => tooWideForInstagramFeed()]);
+    ))->toBe(['media' => tooWideForThreads()]);
 });
 
 test('telegram limits the ratio of photos only', function () {
