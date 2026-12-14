@@ -18,10 +18,10 @@ export const getInstagramImageAspectIssues = (
         return [];
     }
 
-    const { aspectRatioMin: min, aspectRatioMax: max } =
+    const { aspectRatioMin: min, aspectRatioMax: max, autoFitsImage } =
         getMediaRulesForContentType(contentType);
 
-    if (min === undefined || max === undefined) {
+    if (autoFitsImage || min === undefined || max === undefined) {
         return [];
     }
 

@@ -359,40 +359,50 @@ test('instagram allows five hashtags when scheduling and refuses six through api
     netParityAccepted($payload(6, 'draft'), $payload(6, 'draft'));
 });
 
-test('instagram feed enforces the 3:4 to 1.91:1 ratio on scheduled posts through api and mcp', function (int $width, int $height) {
+test('instagram feed accepts off-ratio images on scheduled posts through api and mcp because they auto-fit on publish', function (int $width, int $height) {
     $account = netParityAccount(Platform::Instagram);
+    $payload = fn () => netParityPayload($account, ContentType::InstagramFeed, ['media' => [netParityImage($width, $height)]]);
+
+    netParityAccepted($payload(), $payload());
+})->with([
+    'tall 1:2' => [500, 1000],
+    'wide 2.5:1' => [2500, 1000],
+]);
+
+test('threads enforces its aspect ratio bounds on scheduled posts through api and mcp', function (int $width, int $height) {
+    $account = netParityAccount(Platform::Threads);
     $message = $width / $height > 1 ? 'aspect_ratio_too_wide' : 'aspect_ratio_too_narrow';
-    $payload = netParityPayload($account, ContentType::InstagramFeed, ['media' => [netParityImage($width, $height)]]);
+    $payload = netParityPayload($account, ContentType::ThreadsPost, ['media' => [netParityImage($width, $height)]]);
 
     $response = netParityApi()->postJson(route('api.posts.batch.store'), $payload)->assertUnprocessable();
     $api = collect($response->json('errors'))->flatten()->implode(' ');
 
-    expect($api)->toContain(trans("posts.form.warnings.{$message}", ['destination' => ContentType::InstagramFeed->destinationLabel(), 'current' => number_format($width / $height, 2, '.', ''), 'min' => '0.75', 'max' => '1.91']));
+    expect($api)->toContain(trans("posts.form.warnings.{$message}", ['destination' => ContentType::ThreadsPost->destinationLabel(), 'current' => number_format($width / $height, 2, '.', ''), 'min' => '0.10', 'max' => '10.00']));
 
     TryPostServer::actingAs($this->user)->tool(CreatePostsTool::class, $payload)->assertHasErrors();
 
     expect(netParityPostCount())->toBe(0);
 })->with([
-    'too tall' => [500, 1000],
-    'too wide' => [2500, 1000],
+    'too tall' => [100, 2000],
+    'too wide' => [2500, 200],
 ]);
 
-test('instagram feed enforces the ratio on media referenced by upload_token through api and mcp', function () {
-    $account = netParityAccount(Platform::Instagram);
-    $media = Media::factory()->stored()->temporaryUpload($this->workspace)->create(['meta' => ['width' => 500, 'height' => 1000]]);
-    $payload = netParityPayload($account, ContentType::InstagramFeed, ['media' => [['upload_token' => $media->upload_token]]]);
+test('threads enforces the ratio on media referenced by upload_token through api and mcp', function () {
+    $account = netParityAccount(Platform::Threads);
+    $media = Media::factory()->stored()->temporaryUpload($this->workspace)->create(['meta' => ['width' => 100, 'height' => 2000]]);
+    $payload = netParityPayload($account, ContentType::ThreadsPost, ['media' => [['upload_token' => $media->upload_token]]]);
 
-    netParityRefused($payload, trans('posts.form.warnings.aspect_ratio_too_narrow', ['destination' => ContentType::InstagramFeed->destinationLabel(), 'current' => '0.50', 'min' => '0.75', 'max' => '1.91']));
+    netParityRefused($payload, trans('posts.form.warnings.aspect_ratio_too_narrow', ['destination' => ContentType::ThreadsPost->destinationLabel(), 'current' => '0.05', 'min' => '0.10', 'max' => '10.00']));
 });
 
-test('instagram feed refuses a batch mixing an upload_token item and an id item when either breaks the ratio', function (bool $tokenBreaks) {
-    $account = netParityAccount(Platform::Instagram);
-    $tokenMedia = Media::factory()->stored()->temporaryUpload($this->workspace)->create(['meta' => $tokenBreaks ? ['width' => 500, 'height' => 1000] : ['width' => 1080, 'height' => 1350]]);
-    $idItem = $tokenBreaks ? netParityImage(1080, 1350) : netParityImage(2500, 1000);
-    $payload = netParityPayload($account, ContentType::InstagramFeed, ['media' => [['upload_token' => $tokenMedia->upload_token], $idItem]]);
+test('threads refuses a batch mixing an upload_token item and an id item when either breaks the ratio', function (bool $tokenBreaks) {
+    $account = netParityAccount(Platform::Threads);
+    $tokenMedia = Media::factory()->stored()->temporaryUpload($this->workspace)->create(['meta' => $tokenBreaks ? ['width' => 100, 'height' => 2000] : ['width' => 1080, 'height' => 1350]]);
+    $idItem = $tokenBreaks ? netParityImage(1080, 1350) : netParityImage(2500, 200);
+    $payload = netParityPayload($account, ContentType::ThreadsPost, ['media' => [['upload_token' => $tokenMedia->upload_token], $idItem]]);
     $message = $tokenBreaks ? 'aspect_ratio_too_narrow' : 'aspect_ratio_too_wide';
 
-    netParityRefused($payload, trans("posts.form.warnings.{$message}", ['destination' => ContentType::InstagramFeed->destinationLabel(), 'current' => $tokenBreaks ? '0.50' : '2.50', 'min' => '0.75', 'max' => '1.91']));
+    netParityRefused($payload, trans("posts.form.warnings.{$message}", ['destination' => ContentType::ThreadsPost->destinationLabel(), 'current' => $tokenBreaks ? '0.05' : '12.50', 'min' => '0.10', 'max' => '10.00']));
 })->with(['token item breaks' => [true], 'id item breaks' => [false]]);
 
 test('instagram feed accepts the boundary ratios through api and mcp', function (int $width, int $height) {

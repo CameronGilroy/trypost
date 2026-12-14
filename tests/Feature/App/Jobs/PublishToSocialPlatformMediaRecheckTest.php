@@ -15,7 +15,7 @@ use App\Models\User;
 use App\Models\Workspace;
 use App\Services\Social\InstagramPublisher;
 use App\Services\Social\PinterestPublisher;
-use Illuminate\Http\Client\Request;
+use App\Services\Social\ThreadsPublisher;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
@@ -37,30 +37,45 @@ beforeEach(function () {
     $this->post->update(['media' => [MediaItem::fromMedia($this->media)->toArray()]]);
 });
 
-test('a scheduled instagram feed image that became too wide fails without calling instagram', function () {
-    $this->media->update(['meta' => ['width' => 2000, 'height' => 1000]]);
+test('a scheduled threads image that became too wide fails without calling threads', function () {
+    $threads = SocialAccount::factory()->threads()->create(['workspace_id' => $this->workspace->id]);
+    $post = Post::factory()->forAccount($threads, ContentType::ThreadsPost)->scheduled()->create([
+        'user_id' => $this->user->id,
+    ]);
+    $media = Media::factory()->stored()->ownedByPost($post)->create([
+        'meta' => ['width' => 2200, 'height' => 200],
+    ]);
+    $post->update(['media' => [MediaItem::fromMedia($media)->toArray()]]);
 
-    $publisher = Mockery::mock(InstagramPublisher::class);
+    $publisher = Mockery::mock(ThreadsPublisher::class);
     $publisher->shouldNotReceive('publish');
-    $this->app->instance(InstagramPublisher::class, $publisher);
+    $this->app->instance(ThreadsPublisher::class, $publisher);
 
-    (new PublishToSocialPlatform($this->post->fresh()))->handle();
+    (new PublishToSocialPlatform($post->fresh()))->handle();
 
-    $platform = $this->post->fresh();
+    $platform = $post->fresh();
     $message = trans('posts.form.warnings.aspect_ratio_too_wide', [
-        'destination' => ContentType::InstagramFeed->destinationLabel(),
-        'current' => '2.00',
-        'max' => '1.91',
+        'destination' => ContentType::ThreadsPost->destinationLabel(),
+        'current' => '11.00',
+        'max' => '10.00',
     ]);
 
     expect($platform->publish_status)->toBe(PlatformStatus::Failed)
         ->and($platform->error_message)->toBe($message)
         ->and(data_get($platform->error_context, 'reason'))->toBe('media_invalid')
-        ->and($this->post->fresh()->status)->toBe(PostStatus::Failed);
+        ->and($post->fresh()->status)->toBe(PostStatus::Failed);
+});
 
-    Http::assertNotSent(fn (Request $request): bool => $request->method() !== 'GET'
-        && (str_starts_with($request->url(), config('trypost.platforms.instagram.graph_api'))
-            || str_starts_with($request->url(), config('trypost.platforms.instagram-facebook.graph_api'))));
+test('a scheduled off-ratio instagram feed image reaches the publisher for auto-fitting', function () {
+    $this->media->update(['meta' => ['width' => 2000, 'height' => 1000]]);
+
+    $publisher = Mockery::mock(InstagramPublisher::class);
+    $publisher->shouldReceive('publish')->once()->andReturn(['id' => 'ig-1', 'url' => 'https://instagram.com/p/ig-1']);
+    $this->app->instance(InstagramPublisher::class, $publisher);
+
+    (new PublishToSocialPlatform($this->post->fresh()))->handle();
+
+    expect($this->post->fresh()->publish_status)->toBe(PlatformStatus::Published);
 });
 
 test('a still valid instagram feed image reaches the publisher', function () {
@@ -110,15 +125,15 @@ test('a pinterest video resuming its upload is not rechecked', function () {
     expect($post->fresh()->publish_status)->toBe(PlatformStatus::Published);
 });
 
-test('a too-wide image fails the recheck even with a legacy aspect ratio', function (string $legacyRatio) {
+test('an off-ratio instagram feed image passes recheck even with a legacy aspect ratio', function (string $legacyRatio) {
     $this->media->update(['meta' => ['width' => 2000, 'height' => 1000]]);
     $this->post->update(['meta' => ['aspect_ratio' => $legacyRatio]]);
 
     $publisher = Mockery::mock(InstagramPublisher::class);
-    $publisher->shouldNotReceive('publish');
+    $publisher->shouldReceive('publish')->once()->andReturn(['id' => 'ig-1', 'url' => 'https://instagram.com/p/ig-1']);
     $this->app->instance(InstagramPublisher::class, $publisher);
 
     (new PublishToSocialPlatform($this->post->fresh()))->handle();
 
-    expect($this->post->fresh()->publish_status)->toBe(PlatformStatus::Failed);
+    expect($this->post->fresh()->publish_status)->toBe(PlatformStatus::Published);
 })->with(['1:1', '4:5', 'original']);

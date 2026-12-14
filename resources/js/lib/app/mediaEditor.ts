@@ -609,6 +609,29 @@ export const imageTransform = (
 
 export type RenderedImage = { file: File; width: number; height: number };
 
+export const roundedCropDimensions = (
+    crop: SourceRect,
+    scale: number,
+    targetRatio: number | null,
+): ImageSize => {
+    let width = Math.max(1, Math.round(crop.sw * scale));
+    let height = Math.max(1, Math.round(crop.sh * scale));
+
+    if (targetRatio === null) {
+        return { width, height };
+    }
+
+    if (targetRatio < 1 && width / height < targetRatio && height > 1) {
+        height -= 1;
+    }
+
+    if (targetRatio > 1 && width / height > targetRatio && width > 1) {
+        width -= 1;
+    }
+
+    return { width, height };
+};
+
 /**
  * Draws the edited image onto a canvas and encodes it. The longest side is
  * capped at 4096px, or scaled to exactly `outputSide` when one is given (an
@@ -627,8 +650,10 @@ export const renderImageEdit = (
         output.outputSide !== undefined
             ? output.outputSide / longestSide
             : Math.min(1, MAX_OUTPUT_SIDE / longestSide);
-    const width = Math.max(1, Math.round(crop.sw * scale));
-    const height = Math.max(1, Math.round(crop.sh * scale));
+    const fixedRatio = UNFIXED_CROP_PRESETS.has(edit.preset)
+        ? null
+        : presetRatio(edit.preset, size);
+    const { width, height } = roundedCropDimensions(crop, scale, fixedRatio);
     const canvas = document.createElement('canvas');
     canvas.width = width;
     canvas.height = height;

@@ -37,10 +37,19 @@ const firstComment = computed((): string => {
     return transform(comment, ({ text }) => plainText(text), '');
 });
 
+const FEED_MIN_PADDING = (1 / 1.91) * 100;
+const FEED_MAX_PADDING = (4 / 3) * 100;
+
 const feedAspectPadding = computed((): number => {
     const { width = 0, height = 0 } = props.media[0]?.meta ?? {};
 
-    return width > 0 && height > 0 ? (height / width) * 100 : 100;
+    if (width <= 0 || height <= 0) {
+        return 100;
+    }
+
+    const padding = (height / width) * 100;
+
+    return Math.min(FEED_MAX_PADDING, Math.max(FEED_MIN_PADDING, padding));
 });
 
 const selectedAudio = computed(

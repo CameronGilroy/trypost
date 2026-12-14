@@ -393,7 +393,7 @@ test('list-content-types-tool shows every media rule a save enforces', function 
     expect($rows[ContentType::InstagramFeed->value])->toMatchArray([
         'aspect_ratio_min' => 0.75,
         'aspect_ratio_max' => 1.91,
-        'auto_fits_image' => false,
+        'auto_fits_image' => true,
         'supports_user_tags' => true,
         'supports_video_cover' => true,
         'supports_alt_text' => true,
