@@ -45,7 +45,7 @@ class ReschedulePost
                 throw ValidationException::withMessages(['scheduled_at' => __('calendar.reschedule.errors.pending')]);
             }
 
-            if ($post->status === PostStatus::Scheduled && filled($post->scheduled_at) && ! $post->scheduled_at->isAfter(now()->addMinute())) {
+            if ($post->status === PostStatus::Scheduled && filled($post->effectivePublishAt()) && ! $post->effectivePublishAt()->isAfter(now()->addMinute())) {
                 throw ValidationException::withMessages(['scheduled_at' => __('calendar.reschedule.errors.publishing_soon')]);
             }
 

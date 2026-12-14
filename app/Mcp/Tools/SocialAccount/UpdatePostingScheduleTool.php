@@ -11,6 +11,7 @@ use App\Mcp\Concerns\AuthorizesMcpTool;
 use App\Models\SocialAccount;
 use App\Models\Workspace;
 use App\Support\PostingSchedule;
+use App\Support\PostingWindow;
 use Closure;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Illuminate\Support\Str;
@@ -48,6 +49,7 @@ class UpdatePostingScheduleTool extends Tool
         $validated = $request->validate([
             'timezone' => ['required', 'string', 'timezone:all'],
             'posting_goal' => ['nullable', 'integer', 'min:1', 'max:'.PostingSchedule::MAX_GOAL],
+            'posting_window_minutes' => ['nullable', 'integer', 'min:0', 'max:'.PostingWindow::MAX_MINUTES],
             'posting_schedule' => ['nullable', 'array', 'size:7'],
             'posting_schedule.*.day' => ['required', 'integer', 'between:0,6', 'distinct'],
             'posting_schedule.*.enabled' => ['required', 'boolean'],
@@ -88,6 +90,11 @@ class UpdatePostingScheduleTool extends Tool
                 ->max(PostingSchedule::MAX_GOAL)
                 ->nullable()
                 ->description('Weekly posting goal, 1 to '.PostingSchedule::MAX_GOAL.' posts, or null.'),
+            'posting_window_minutes' => $schema->integer()
+                ->min(0)
+                ->max(PostingWindow::MAX_MINUTES)
+                ->nullable()
+                ->description('Random publishing window (+/- minutes) around each scheduled time, 0 for exact time, up to '.PostingWindow::MAX_MINUTES.'.'),
             'posting_schedule' => $schema->array()->nullable()->items($schema->object([
                 'day' => $schema->integer()->required()->description('0 (Sunday) to 6 (Saturday).'),
                 'enabled' => $schema->boolean()->required(),

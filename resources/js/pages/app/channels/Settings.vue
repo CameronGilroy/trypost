@@ -7,6 +7,7 @@ import { toast } from 'vue-sonner';
 
 import ChannelAvatar from '@/components/app/ChannelAvatar.vue';
 import ChannelPostingGoalSetting from '@/components/app/channels/ChannelPostingGoalSetting.vue';
+import ChannelPostingWindowSetting from '@/components/app/channels/ChannelPostingWindowSetting.vue';
 import ChannelTimezoneSetting from '@/components/app/channels/ChannelTimezoneSetting.vue';
 import PostingScheduleAddSlot from '@/components/app/channels/PostingScheduleAddSlot.vue';
 import PostingScheduleGenerateMenu from '@/components/app/channels/PostingScheduleGenerateMenu.vue';
@@ -96,6 +97,7 @@ const save = (next: ChannelScheduleState): Promise<void> =>
                 .transform(() => ({
                     timezone: next.timezone,
                     posting_goal: next.posting_goal,
+                    posting_window_minutes: next.posting_window_minutes,
                     posting_schedule: next.posting_schedule,
                 }))
                 .put(update.url(props.channel.id)),
@@ -112,6 +114,10 @@ const goalMet = computed(() => slotCount(currentSchedule.value) >= goal.value);
 
 const changeTimezone = (timezone: string): void => {
     void save({ ...state.value, timezone });
+};
+
+const changePostingWindow = (postingWindowMinutes: number): void => {
+    void save({ ...state.value, posting_window_minutes: postingWindowMinutes });
 };
 
 const changeSchedule = (next: PostingSchedule): void => {
@@ -210,6 +216,13 @@ const clearAll = (): void => {
                     <hr class="border-border" />
 
                     <ChannelPostingGoalSetting v-model="goal" />
+
+                    <hr class="border-border" />
+
+                    <ChannelPostingWindowSetting
+                        :window-minutes="state.posting_window_minutes"
+                        @change="changePostingWindow"
+                    />
 
                     <hr class="border-border" />
 

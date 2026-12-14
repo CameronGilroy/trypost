@@ -8,6 +8,7 @@ use App\Models\Post;
 use App\Models\SocialAccount;
 use App\Models\User;
 use App\Support\ChannelPermissions;
+use App\Support\PostingWindow;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -48,7 +49,10 @@ class ReorderChannelQueue
                     }
 
                     ChannelPermissions::ensureScheduledPostCanChange($channel, $post, $actor, 'post_ids');
-                    ReflowChannelQueue::updateIfScheduled($post, ['scheduled_at' => $slot]);
+                    ReflowChannelQueue::updateIfScheduled($post, [
+                        'scheduled_at' => $slot,
+                        'publish_at' => PostingWindow::computePublishAt($slot, (int) $channel->posting_window_minutes),
+                    ]);
                 }
             });
         });
