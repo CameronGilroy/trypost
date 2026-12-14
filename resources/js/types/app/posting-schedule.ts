@@ -11,6 +11,7 @@ export type PostingSchedule = PostingScheduleDay[];
 export interface ChannelScheduleState {
     timezone: string;
     posting_goal: number | null;
+    posting_window_minutes: number;
     posting_schedule: PostingSchedule | null;
 }
 

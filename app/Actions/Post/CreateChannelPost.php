@@ -16,6 +16,7 @@ use App\Models\User;
 use App\Models\Workspace;
 use App\Support\Media\MediaCopyBatch;
 use App\Support\PostApproval;
+use App\Support\PostingWindow;
 use App\Support\PostMeta;
 use Carbon\Carbon;
 use Illuminate\Support\Str;
@@ -41,6 +42,13 @@ class CreateChannelPost
         $position = data_get($destination, 'queue');
         $pending = $status === PostStatus::PendingApproval;
 
+        $scheduledAt = ! $position instanceof QueuePosition && isset($destination['scheduled_at'])
+            ? Carbon::parse($destination['scheduled_at'])->utc()
+            : null;
+        $publishAt = $status === PostStatus::Scheduled
+            ? PostingWindow::computePublishAt($scheduledAt, (int) $account->posting_window_minutes)
+            : null;
+
         $post = $workspace->posts()->forceCreate([
             'post_group_id' => data_get($destination, 'post_group_id') ?? (string) Str::uuid7(),
             'user_id' => $user->id,
@@ -54,9 +62,8 @@ class CreateChannelPost
                 default => null,
             },
             'created_via' => $destination['created_via'] ?? null,
-            'scheduled_at' => ! $position instanceof QueuePosition && isset($destination['scheduled_at'])
-                ? Carbon::parse($destination['scheduled_at'])->utc()
-                : null,
+            'scheduled_at' => $scheduledAt,
+            'publish_at' => $publishAt,
             ...($pending ? PostApproval::transition(PostStatus::Draft, PostStatus::PendingApproval, $user, $position instanceof QueuePosition ? $position : null) : []),
             'social_account_id' => $account->id,
             'platform' => $account->platform,

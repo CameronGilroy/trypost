@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Requests\App\Channel;
 
 use App\Support\PostingSchedule;
+use App\Support\PostingWindow;
 use Closure;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
@@ -20,6 +21,7 @@ class UpdatePostingScheduleRequest extends FormRequest
         return [
             'timezone' => ['required', 'string', 'timezone:all'],
             'posting_goal' => ['nullable', 'integer', 'min:1', 'max:'.PostingSchedule::MAX_GOAL],
+            'posting_window_minutes' => ['nullable', 'integer', 'min:0', 'max:'.PostingWindow::MAX_MINUTES],
             'posting_schedule' => ['nullable', 'array', 'size:7'],
             'posting_schedule.*.day' => ['required', 'integer', 'between:0,6', 'distinct'],
             'posting_schedule.*.enabled' => ['required', 'boolean'],

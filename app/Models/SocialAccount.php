@@ -64,6 +64,7 @@ class SocialAccount extends Model
      */
     protected $attributes = [
         'timezone' => Timezone::DEFAULT,
+        'posting_window_minutes' => 0,
     ];
 
     protected $fillable = [
@@ -85,6 +86,7 @@ class SocialAccount extends Model
         'last_verified_at',
         'timezone',
         'posting_goal',
+        'posting_window_minutes',
         'posting_schedule',
     ];
 
@@ -115,6 +117,7 @@ class SocialAccount extends Model
             'meta' => 'array',
             'position' => 'integer',
             'posting_goal' => 'integer',
+            'posting_window_minutes' => 'integer',
             'posting_schedule' => PostingScheduleCast::class,
         ];
     }

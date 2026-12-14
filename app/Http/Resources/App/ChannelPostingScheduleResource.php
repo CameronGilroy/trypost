@@ -10,13 +10,14 @@ use Illuminate\Http\Resources\Json\JsonResource;
 class ChannelPostingScheduleResource extends JsonResource
 {
     /**
-     * @return array{timezone: string, posting_goal: int|null, posting_schedule: array<int, mixed>|null}
+     * @return array{timezone: string, posting_goal: int|null, posting_window_minutes: int, posting_schedule: array<int, mixed>|null}
      */
     public function toArray(Request $request): array
     {
         return [
             'timezone' => $this->timezone,
             'posting_goal' => $this->posting_goal,
+            'posting_window_minutes' => (int) $this->posting_window_minutes,
             'posting_schedule' => $this->posting_schedule?->toArray(),
         ];
     }

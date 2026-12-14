@@ -61,6 +61,7 @@ class Post extends Model
         'origin',
         'repurpose_item_id',
         'scheduled_at',
+        'publish_at',
         'published_at',
         'approval_requested_at',
         'approval_requested_by',
@@ -118,6 +119,7 @@ class Post extends Model
             'origin' => Origin::class,
             'media' => 'array',
             'scheduled_at' => 'datetime',
+            'publish_at' => 'datetime',
             'published_at' => 'datetime',
             'approval_requested_at' => 'datetime',
             'approved_at' => 'datetime',
@@ -263,9 +265,22 @@ class Post extends Model
         return $query->scheduledOn($channelId, $after)->where('schedule_mode', ScheduleMode::Queue);
     }
 
+    public function effectivePublishAt(): ?CarbonInterface
+    {
+        return $this->publish_at ?? $this->scheduled_at;
+    }
+
     public function scopeDue(Builder $query): Builder
     {
-        return $query->scheduled()->where('scheduled_at', '<=', now())->notHeldByBlock();
+        $now = now();
+
+        return $query
+            ->scheduled()
+            ->where(function (Builder $due) use ($now): void {
+                $due->where(fn (Builder $windowed): Builder => $windowed->whereNotNull('publish_at')->where('publish_at', '<=', $now))
+                    ->orWhere(fn (Builder $exact): Builder => $exact->whereNull('publish_at')->where('scheduled_at', '<=', $now));
+            })
+            ->notHeldByBlock();
     }
 
     public function scopeLatestFailureFirst(Builder $query): Builder

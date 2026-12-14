@@ -10,6 +10,7 @@ use App\Enums\Post\Status as PostStatus;
 use App\Exceptions\Post\QueueBusyException;
 use App\Models\Post;
 use App\Models\SocialAccount;
+use App\Support\PostingWindow;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Closure;
@@ -169,7 +170,9 @@ class ReflowChannelQueue
 
         $posts = $insert ? $queued->push($insert) : $queued;
 
-        DB::transaction(function () use ($posts, $targets): void {
+        $windowMinutes = (int) $channel->posting_window_minutes;
+
+        DB::transaction(function () use ($posts, $targets, $windowMinutes): void {
             foreach ($posts->sortBy('id', SORT_STRING) as $post) {
                 $slot = $targets[$post->id] ?? null;
 
@@ -182,7 +185,15 @@ class ReflowChannelQueue
                 }
 
                 if ($post->scheduled_at === null || ! $post->scheduled_at->equalTo($slot)) {
-                    self::updateIfHolding($post, ['scheduled_at' => $slot, 'schedule_mode' => ScheduleMode::Queue]);
+                    $publishAt = $post->status === PostStatus::Scheduled
+                        ? PostingWindow::computePublishAt($slot, $windowMinutes)
+                        : null;
+
+                    self::updateIfHolding($post, [
+                        'scheduled_at' => $slot,
+                        'publish_at' => $publishAt,
+                        'schedule_mode' => ScheduleMode::Queue,
+                    ]);
                 }
             }
         });

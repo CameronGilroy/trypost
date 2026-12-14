@@ -17,11 +17,13 @@ use App\Enums\PostPlatform\ContentType;
 use App\Exceptions\Post\QueueBusyException;
 use App\Jobs\PublishPost;
 use App\Models\Post;
+use App\Models\SocialAccount;
 use App\Models\User;
 use App\Models\Workspace;
 use App\Support\Media\MediaCopyBatch;
 use App\Support\PostApproval;
 use App\Support\PostCompositionValidator;
+use App\Support\PostingWindow;
 use App\Support\PostMeta;
 use App\Support\PostPlatformMetaRules;
 use App\Support\PostStatusRules;
@@ -220,10 +222,14 @@ class UpdatePost
             $position = $slotLost ? QueuePosition::Next : $position;
             $destination = $resolved['destinations'][0];
             $occurrence = $post->currentOccurrence();
+            $nextScheduledAt = $scheduledAt && ! $slotLost ? Carbon::parse($scheduledAt)->utc() : null;
+            $nextPublishAt = self::resolvePublishAt($post, $channel, $storedStatus, $nextScheduledAt);
+
             $post->update([
                 'content' => $destination['content'],
                 'status' => $storedStatus,
-                'scheduled_at' => $scheduledAt && ! $slotLost ? Carbon::parse($scheduledAt)->utc() : null,
+                'scheduled_at' => $nextScheduledAt,
+                'publish_at' => $nextPublishAt,
                 'schedule_mode' => $mode,
                 ...PostApproval::transition($previousStatus, $storedStatus, $actor, $pending ? $position : null),
                 'content_type' => $destination['content_type'],
@@ -304,5 +310,24 @@ class UpdatePost
             PostStatus::Scheduled => ['post' => $post, 'action' => PostAction::Scheduled],
             default => ['post' => $post, 'action' => null],
         };
+    }
+
+    private static function resolvePublishAt(Post $post, ?SocialAccount $channel, PostStatus $storedStatus, ?CarbonInterface $nextScheduledAt): ?CarbonInterface
+    {
+        if ($storedStatus !== PostStatus::Scheduled || $nextScheduledAt === null || $channel === null) {
+            return null;
+        }
+
+        $windowMinutes = (int) $channel->posting_window_minutes;
+
+        if ($windowMinutes <= 0) {
+            return null;
+        }
+
+        if ($post->status === PostStatus::Scheduled && $post->scheduled_at !== null && $post->scheduled_at->equalTo($nextScheduledAt) && $post->publish_at !== null) {
+            return $post->publish_at;
+        }
+
+        return PostingWindow::computePublishAt($nextScheduledAt, $windowMinutes);
     }
 }

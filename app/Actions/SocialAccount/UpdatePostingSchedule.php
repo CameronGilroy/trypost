@@ -7,6 +7,7 @@ namespace App\Actions\SocialAccount;
 use App\Actions\Post\Queue\ReflowChannelQueue;
 use App\Models\SocialAccount;
 use App\Support\PostingSchedule;
+use App\Support\PostingWindow;
 use Illuminate\Support\Facades\DB;
 
 class UpdatePostingSchedule
@@ -23,14 +24,23 @@ class UpdatePostingSchedule
             $account->refresh();
             $schedule = data_get($data, 'posting_schedule');
             $previousTimezone = $account->timezone;
+            $previousWindow = (int) $account->posting_window_minutes;
+            $nextWindow = array_key_exists('posting_window_minutes', $data)
+                ? (int) ($data['posting_window_minutes'] ?? 0)
+                : $previousWindow;
 
             $account->update([
                 'timezone' => data_get($data, 'timezone'),
                 'posting_goal' => data_get($data, 'posting_goal'),
+                'posting_window_minutes' => $nextWindow,
                 'posting_schedule' => $schedule === null ? null : PostingSchedule::fromArray($schedule),
             ]);
 
             ReflowChannelQueue::handleLocked($account, previousTimezone: $previousTimezone);
+
+            if ($nextWindow !== $previousWindow) {
+                PostingWindow::recomputeForChannel($account);
+            }
 
             return $account;
         }));

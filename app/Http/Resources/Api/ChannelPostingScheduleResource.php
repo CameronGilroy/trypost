@@ -10,7 +10,7 @@ use Illuminate\Http\Request;
 class ChannelPostingScheduleResource extends AppChannelPostingScheduleResource
 {
     /**
-     * @return array{id: string, timezone: string, posting_goal: int|null, posting_schedule: array<int, mixed>|null}
+     * @return array{id: string, timezone: string, posting_goal: int|null, posting_window_minutes: int, posting_schedule: array<int, mixed>|null}
      */
     public function toArray(Request $request): array
     {
