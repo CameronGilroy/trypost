@@ -400,8 +400,8 @@ return [
         'sync' => [
             'button' => '동기화 상태',
             'title' => 'Insights 업데이트 방식',
-            'new_posts' => '새 게시물은 매일 가져옵니다.',
-            'metrics' => '게시물 지표는 게시 후 최대 :days일 동안 갱신됩니다.',
+            'new_posts' => '새 게시물은 :hours시간마다 가져옵니다. X에서는 하루에 한 번입니다.',
+            'metrics' => '게시물 지표는 게시 후 최대 :days일 동안 :hours시간마다 갱신됩니다.',
             'followers' => '팔로워 수는 하루 한 번 저장됩니다.',
             'last_sync' => '마지막 동기화 :time',
             'never' => '아직 동기화되지 않음',

@@ -17,7 +17,7 @@ use Illuminate\Console\Command;
 use Illuminate\Database\Eloquent\Builder;
 
 #[Signature('analytics:dispatch-publication-metrics')]
-#[Description('Dispatch daily publication metric collection for eligible accounts')]
+#[Description('Dispatch publication metric collection for eligible accounts')]
 class DispatchPublicationMetrics extends Command
 {
     public function handle(): int
@@ -52,6 +52,7 @@ class DispatchPublicationMetrics extends Command
                         $publication->id,
                         $now->toDateString(),
                         $publication->provider_published_at->lessThan($windowStart),
+                        SyncCadence::refreshesSameDay($channel->platform),
                     ));
             });
 
@@ -59,7 +60,7 @@ class DispatchPublicationMetrics extends Command
     }
 
     /**
-     * Posts the daily run reads again: every day of the window, or only the scheduled ages on X.
+     * Posts this run reads again: every day of the window, or only the scheduled ages on X.
      */
     private function whereDueForRead(Builder $query, Platform $platform, CarbonImmutable $now, CarbonImmutable $windowStart): Builder
     {

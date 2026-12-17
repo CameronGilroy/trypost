@@ -25,7 +25,7 @@ test('analytics work is scheduled at the expected UTC times', function () {
         ->and((string) $xDiscovery->command)->toContain('analytics:dispatch-publication-discovery')
         ->and($xDiscovery->expression)->toBe('0 */24 * * *')
         ->and($xDiscovery->mutexName())->not->toBe($discovery->mutexName())
-        ->and($metrics->expression)->toBe('0 3 * * *')
+        ->and($metrics->expression)->toBe('0 */6 * * *')
         ->and($command('analytics:backfill-existing'))->toBeNull();
 
     foreach ([$collection, $finalizer, $recovery, $discovery, $xDiscovery, $metrics] as $event) {

@@ -7,6 +7,7 @@ namespace App\Jobs\Analytics;
 use App\Enums\Analytics\PublicationContentType;
 use App\Enums\SocialAccount\Platform;
 use App\Models\AnalyticsPublication;
+use App\Support\Analytics\SyncCadence;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
@@ -46,7 +47,7 @@ class ScheduleInstagramStoryMetrics implements ShouldQueue
 
         $checkpoints = [
             $now,
-            $publishedAt->addHours(6),
+            $publishedAt->addHours(SyncCadence::INSIGHTS_INTERVAL_HOURS),
             $expiresAt->subMinutes(30),
         ];
 

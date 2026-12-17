@@ -400,8 +400,8 @@ return [
         'sync' => [
             'button' => 'Sync-Status',
             'title' => 'So bleiben Insights aktuell',
-            'new_posts' => 'Neue Beiträge werden täglich erfasst.',
-            'metrics' => 'Beitragsmetriken werden bis zu :days Tage nach dem Posten aktualisiert.',
+            'new_posts' => 'Neue Beiträge werden alle :hours Stunden erfasst. Beiträge auf X werden einmal am Tag erfasst.',
+            'metrics' => 'Beitragsmetriken werden alle :hours Stunden aktualisiert, bis zu :days Tage nach dem Posten.',
             'followers' => 'Follower-Zahlen werden einmal täglich gespeichert.',
             'last_sync' => 'Zuletzt synchronisiert :time',
             'never' => 'Noch nicht synchronisiert',

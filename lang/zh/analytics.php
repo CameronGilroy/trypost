@@ -400,8 +400,8 @@ return [
         'sync' => [
             'button' => '同步状态',
             'title' => 'Insights 如何保持更新',
-            'new_posts' => '新帖子每天同步一次。',
-            'metrics' => '帖子指标在发布后最多 :days 天内持续刷新。',
+            'new_posts' => '新帖子每 :hours 小时同步一次。X 上每天一次。',
+            'metrics' => '帖子指标在发布后最多 :days 天内每 :hours 小时刷新一次。',
             'followers' => '粉丝数每天保存一次。',
             'last_sync' => '上次同步 :time',
             'never' => '尚未同步',

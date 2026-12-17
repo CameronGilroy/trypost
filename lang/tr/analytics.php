@@ -400,8 +400,8 @@ return [
         'sync' => [
             'button' => 'Senkronizasyon durumu',
             'title' => 'Insights nasıl güncel kalır',
-            'new_posts' => 'Yeni gönderiler her gün alınır.',
-            'metrics' => 'Gönderi metrikleri paylaşımdan sonra :days güne kadar yenilenir.',
+            'new_posts' => 'Yeni gönderiler :hours saatte bir alınır. X\'te günde bir kez.',
+            'metrics' => 'Gönderi metrikleri paylaşımdan sonra :days güne kadar, :hours saatte bir yenilenir.',
             'followers' => 'Takipçi sayıları günde bir kez kaydedilir.',
             'last_sync' => 'Son senkronizasyon :time',
             'never' => 'Henüz senkronize edilmedi',

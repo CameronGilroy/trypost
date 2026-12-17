@@ -400,8 +400,8 @@ return [
         'sync' => [
             'button' => '同期状況',
             'title' => 'Insights の更新タイミング',
-            'new_posts' => '新しい投稿は毎日取り込まれます。',
-            'metrics' => '投稿の指標は公開後最大:days日間更新されます。',
+            'new_posts' => '新しい投稿は:hours時間ごとに取り込まれます。Xでは1日1回です。',
+            'metrics' => '投稿の指標は公開後最大:days日間、:hours時間ごとに更新されます。',
             'followers' => 'フォロワー数は1日1回保存されます。',
             'last_sync' => '最終同期 :time',
             'never' => 'まだ同期されていません',

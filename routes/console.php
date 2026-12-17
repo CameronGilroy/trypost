@@ -24,6 +24,7 @@ use App\Enums\SocialAccount\Platform;
 use App\Jobs\Analytics\FinalizeAccountDailySnapshots;
 use App\Services\PostHogService;
 use App\Support\Analytics\DiscoverySchedule;
+use App\Support\Analytics\SyncCadence;
 use Illuminate\Support\Facades\Schedule;
 use Spatie\Activitylog\Commands\CleanActivitylogCommand;
 
@@ -59,7 +60,7 @@ Schedule::command(DispatchPublicationDiscovery::class, ['--platform' => Platform
     ->withoutOverlapping()
     ->onOneServer();
 Schedule::command(DispatchPublicationMetrics::class)
-    ->dailyAt('03:00')
+    ->cron(DiscoverySchedule::cron(SyncCadence::INSIGHTS_INTERVAL_HOURS))
     ->timezone('UTC')
     ->withoutOverlapping()
     ->onOneServer();

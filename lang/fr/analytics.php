@@ -400,8 +400,8 @@ return [
         'sync' => [
             'button' => 'État de la synchro',
             'title' => 'Comment les Insights sont mis à jour',
-            'new_posts' => 'Les nouveaux posts sont récupérés chaque jour.',
-            'metrics' => 'Les métriques sont actualisées jusqu\'à :days jours après la publication.',
+            'new_posts' => 'Les nouveaux posts sont récupérés toutes les :hours heures. Sur X, une fois par jour.',
+            'metrics' => 'Les métriques sont actualisées toutes les :hours heures, jusqu\'à :days jours après la publication.',
             'followers' => 'Le nombre d\'abonnés est enregistré une fois par jour.',
             'last_sync' => 'Dernière synchro :time',
             'never' => 'Pas encore synchronisé',

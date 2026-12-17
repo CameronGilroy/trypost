@@ -34,6 +34,11 @@ class SyncCadence
      */
     public const int FIRST_READ_DELAY_MINUTES = 60;
 
+    /**
+     * Posts and live stories share this gap.
+     */
+    public const int INSIGHTS_INTERVAL_HOURS = 6;
+
     public static function metricsWindowDays(Platform $platform): int
     {
         if ($platform === Platform::X) {
@@ -56,7 +61,7 @@ class SyncCadence
     }
 
     /**
-     * Ages the daily run reads; null means every day of the window.
+     * Ages this run reads; null means every day of the window.
      *
      * @return list<int>|null
      */
@@ -66,14 +71,24 @@ class SyncCadence
     }
 
     /**
+     * A later run the same UTC day reads the post again. X stays false so that run does not call the API.
+     */
+    public static function refreshesSameDay(Platform $platform): bool
+    {
+        return self::metricsDays($platform) === null;
+    }
+
+    /**
      * The page reads the last sync time from the report's coverage rows, so a coverage poll keeps it current.
      *
-     * @return array{metrics_days: int}
+     * @return array{metrics_days: int, metrics_interval_hours: int, discovery_interval_hours: int}
      */
     public static function toArray(): array
     {
         return [
             'metrics_days' => self::METRICS_WINDOW_DAYS,
+            'metrics_interval_hours' => self::INSIGHTS_INTERVAL_HOURS,
+            'discovery_interval_hours' => (int) config('trypost.analytics.discovery_interval_hours'),
         ];
     }
 }

@@ -101,6 +101,8 @@ export type PerformanceRow = AccountIdentityData &
 
 export interface InsightsSyncCadence {
     metrics_days: number;
+    metrics_interval_hours: number;
+    discovery_interval_hours: number;
 }
 
 export interface CoverageRow {

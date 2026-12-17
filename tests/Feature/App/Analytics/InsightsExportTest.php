@@ -256,8 +256,14 @@ test('the insights page shares the sync cadence and the extended performance met
 });
 
 test('the sync cadence shares the metrics window and x closes it on its last read', function () {
-    expect(SyncCadence::toArray())->toBe(['metrics_days' => 30])
-        ->and(SyncCadence::metricsWindowDays(Platform::X))->toBe(max(SyncCadence::X_METRICS_DAYS));
+    expect(SyncCadence::toArray())->toBe([
+        'metrics_days' => 30,
+        'metrics_interval_hours' => SyncCadence::INSIGHTS_INTERVAL_HOURS,
+        'discovery_interval_hours' => 3,
+    ])
+        ->and(SyncCadence::metricsWindowDays(Platform::X))->toBe(max(SyncCadence::X_METRICS_DAYS))
+        ->and(SyncCadence::refreshesSameDay(Platform::Instagram))->toBeTrue()
+        ->and(SyncCadence::refreshesSameDay(Platform::X))->toBeFalse();
 });
 
 test('the export of a workspace without connected channels has no past analytics', function () {

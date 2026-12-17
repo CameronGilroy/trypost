@@ -400,8 +400,8 @@ return [
         'sync' => [
             'button' => 'Status sinkronisasi',
             'title' => 'Cara insight tetap diperbarui',
-            'new_posts' => 'Postingan baru diambil setiap hari.',
-            'metrics' => 'Metrik postingan diperbarui hingga :days hari setelah terbit.',
+            'new_posts' => 'Postingan baru diambil setiap :hours jam. Di X, sekali sehari.',
+            'metrics' => 'Metrik postingan diperbarui setiap :hours jam, hingga :days hari setelah terbit.',
             'followers' => 'Jumlah pengikut disimpan sekali sehari.',
             'last_sync' => 'Terakhir disinkronkan :time',
             'never' => 'Belum pernah disinkronkan',

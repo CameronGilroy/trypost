@@ -80,7 +80,11 @@ const lastSyncedAt = computed<string | null>(() =>
                         class="mt-0.5 size-4 shrink-0 text-muted-foreground"
                         aria-hidden="true"
                     />
-                    <span>{{ $t('analytics.insights.sync.new_posts') }}</span>
+                    <span>{{
+                        $t('analytics.insights.sync.new_posts', {
+                            hours: String(cadence.discovery_interval_hours),
+                        })
+                    }}</span>
                 </li>
                 <li class="flex gap-2.5" data-testid="insights-sync-metrics">
                     <IconCalendarStats
@@ -89,6 +93,7 @@ const lastSyncedAt = computed<string | null>(() =>
                     />
                     <span>{{
                         $t('analytics.insights.sync.metrics', {
+                            hours: String(cadence.metrics_interval_hours),
                             days: String(cadence.metrics_days),
                         })
                     }}</span>

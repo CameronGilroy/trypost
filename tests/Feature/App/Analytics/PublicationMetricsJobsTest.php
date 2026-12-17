@@ -206,6 +206,7 @@ test('story scheduler queues bounded in-lifetime checks', function () {
     app()->call([(new ScheduleInstagramStoryMetrics($publication->id)), 'handle']);
 
     Bus::assertDispatched(CollectPublicationMetrics::class, 3);
+    Bus::assertDispatched(CollectPublicationMetrics::class, fn (CollectPublicationMetrics $job): bool => CarbonImmutable::parse($job->delay)->equalTo($date->addHours(SyncCadence::INSIGHTS_INTERVAL_HOURS)));
 });
 
 test('transient metric failure preserves the last measured value and queues only the failed item', function () {
@@ -475,6 +476,45 @@ test('other networks keep the daily thirty day window', function () {
     $this->artisan('analytics:dispatch-publication-metrics')->assertSuccessful();
 
     Bus::assertDispatchedTimes(CollectPublicationMetrics::class, 4);
+});
+
+test('a later run the same day refreshes a post again, and does not refresh an x post', function () {
+    $now = CarbonImmutable::parse('2026-10-10 12:00:00', 'UTC');
+    CarbonImmutable::setTestNow($now);
+    $instagram = metricJobPublication(Platform::Instagram, $now->subDays(2)->setTime(15, 0));
+    $x = metricJobPublication(Platform::X, $now->subDays(2)->setTime(15, 0));
+
+    foreach ([$instagram, $x] as $publication) {
+        AnalyticsPublicationDailySnapshot::factory()->create([
+            'publication_id' => $publication->id,
+            'date' => $now->toDateString(),
+        ]);
+    }
+
+    Bus::fake([CollectPublicationMetrics::class]);
+    $this->artisan('analytics:dispatch-publication-metrics')->assertSuccessful();
+
+    Bus::assertDispatched(CollectPublicationMetrics::class, fn (CollectPublicationMetrics $job): bool => $job->publicationId === $instagram->id && $job->refreshSameDay);
+    Bus::assertDispatched(CollectPublicationMetrics::class, fn (CollectPublicationMetrics $job): bool => $job->publicationId === $x->id && ! $job->refreshSameDay);
+});
+
+test('a snapshot for today blocks another read unless the job refreshes the same day', function () {
+    $now = CarbonImmutable::parse('2026-10-10 12:00:00', 'UTC');
+    CarbonImmutable::setTestNow($now);
+    $publication = metricJobPublication(Platform::Mastodon, $now->subDays(2));
+    AnalyticsPublicationDailySnapshot::factory()->create([
+        'publication_id' => $publication->id,
+        'date' => $now->toDateString(),
+    ]);
+    Http::fake(['*' => Http::response(['favourites_count' => 9])]);
+
+    app()->call([new CollectPublicationMetrics($publication->id, $now->toDateString()), 'handle']);
+
+    Http::assertNothingSent();
+
+    app()->call([new CollectPublicationMetrics($publication->id, $now->toDateString(), refreshSameDay: true), 'handle']);
+
+    Http::assertSentCount(1);
 });
 
 test('the daily run reads a mastodon post one day longer, after its longest poll ends', function () {

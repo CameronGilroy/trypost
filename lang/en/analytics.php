@@ -400,8 +400,8 @@ return [
         'sync' => [
             'button' => 'Sync status',
             'title' => 'How Insights stay updated',
-            'new_posts' => 'New posts are picked up daily.',
-            'metrics' => 'Post metrics refresh for up to :days days after publishing.',
+            'new_posts' => 'New posts are picked up every :hours hours. Posts on X are picked up once a day.',
+            'metrics' => 'Post metrics refresh every :hours hours, for up to :days days after publishing.',
             'followers' => 'Follower counts are saved once a day.',
             'last_sync' => 'Last synced :time',
             'never' => 'Not synced yet',

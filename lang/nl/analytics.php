@@ -400,8 +400,8 @@ return [
         'sync' => [
             'button' => 'Synchronisatiestatus',
             'title' => 'Zo blijven Insights actueel',
-            'new_posts' => 'Nieuwe berichten worden dagelijks opgehaald.',
-            'metrics' => 'Statistieken worden tot :days dagen na het plaatsen vernieuwd.',
+            'new_posts' => 'Nieuwe berichten worden elke :hours uur opgehaald. Berichten op X worden één keer per dag opgehaald.',
+            'metrics' => 'Statistieken worden elke :hours uur vernieuwd, tot :days dagen na het plaatsen.',
             'followers' => 'Het aantal volgers wordt eenmaal per dag opgeslagen.',
             'last_sync' => 'Laatst gesynchroniseerd :time',
             'never' => 'Nog niet gesynchroniseerd',
