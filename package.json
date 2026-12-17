@@ -81,7 +81,11 @@
         },
         "cross-spawn": "^7.1.2",
         "ws": "^8.23.0",
-        "postcss-selector-parser": "6.1.6"
+        "postcss-selector-parser": "6.1.6",
+        "semver": "^7.8.6",
+        "eslint-plugin-import": {
+            "semver": "6.3.2"
+        }
     },
     "optionalDependencies": {
         "@rollup/rollup-linux-x64-gnu": "4.9.5",
